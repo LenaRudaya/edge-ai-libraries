@@ -69,7 +69,7 @@ pipelines together in one job therefore gives no FPS per pipeline (see
 - Add the suite results to the existing performance report (JSON, CSV, HTML).
 - Stay as close to a UI run as is reasonable, and list every difference.
 
-**Non-goals (v1)**
+**Non-goals (phase 1)**
 
 - Running cases concurrently.
 - Scores (performance, efficiency, total).
@@ -84,7 +84,7 @@ pipelines together in one job therefore gives no FPS per pipeline (see
 | D2 | Suite mode and pipeline mode cannot be combined. `--pipelines` or `--streams` on the command line together with `--suites` is an error. A `pipelines` or `stream_counts` value from YAML is ignored, with an INFO log line. |
 | D3 | `--suites` takes slugs separated by commas, or `'*'`. YAML key: `benchmark.suites`. Unknown slugs follow `--on-unknown-id`. |
 | D4 | A case that appears in several suites runs once in each suite. |
-| D5 | v1 runs cases sequentially. Concurrent runs are a later phase (§8). |
+| D5 | Phase 1 runs cases one at a time. Concurrent runs are phase 3 (§8). |
 | D6 | The Makefile gets a `PERF_SUITES` variable. |
 | D7 | The report gets suite, suite name and workload fields, the HTML is grouped by suite, there is a summary for each suite, and the expanded suite is stored in `config`. |
 | D8 | The suite decides the stream counts. `--variants`, `--skip-variants` and `--skip-pipelines` still filter cases. If they remove any case, the suite is marked **partial**. |
@@ -92,7 +92,7 @@ pipelines together in one job therefore gives no FPS per pipeline (see
 | D10 | Suite mode sends `enable_latency_metrics=true` and reports latency avg, min and max. |
 | D11 | A missing variant or device makes the case `skipped`, and the workload is marked `failed` (as in the UI). Skipped cases do not change the exit code. |
 | D12 | `--max-retries` still applies. The report records the number of attempts for each case. |
-| D13 | Scores are deferred to phase C (§8). |
+| D13 | Scores come in phase 2 (§8). |
 | D14 | CLI runs do not appear in `GET /benchmarks/{slug}/runs`. |
 | D15 | Cases run in suite order. |
 | D16 | The model install and video download preflight checks run on the pipelines of the selected suites. |
@@ -227,7 +227,7 @@ can rebuild the HTML from the JSON alone.
 
 ## 7. Differences from a UI run
 
-| Aspect | UI (`POST /benchmarks/{slug}/run`) | CLI v1 |
+| Aspect | UI (`POST /benchmarks/{slug}/run`) | CLI (phase 1) |
 |---|---|---|
 | Who drives the run | Server thread | CLI, one `/tests/performance` job per case |
 | Run history | Stored in the DB, listed in `/benchmarks/{slug}/runs` | Not stored; results in `results/bench_*/` |
@@ -237,7 +237,7 @@ can rebuild the HTML from the JSON alone.
 | Retries | None | `--max-retries` (default 2) |
 | Missing model or video | No preflight step | Install or download prompt; declined → skipped |
 | Filters | None | `--variants`, `--skip-*` → partial suite |
-| Scores | Performance, efficiency, total | None (phase C) |
+| Scores | Performance, efficiency, total | None (added in phase 2) |
 | Missing variant or device | Case skipped, workload failed | Same |
 | Output | UI + CSV export | JSON, CSV, HTML, log |
 
@@ -246,23 +246,43 @@ little even on the same machine.
 
 ## 8. Phases
 
-### v1: run suites sequentially
+The work is split into three phases. Each phase can ship on its own.
 
-Everything in §4–§6.
+| Phase | Adds | Needs backend changes? | Depends on |
+|---|---|---|---|
+| **1. Suites, one case at a time** | `--suites`, expansion, report changes (§4–§6) | No | – |
+| **2. Scores** | Performance, efficiency and total scores in the report, as in the UI | No | Phase 1 |
+| **3. Concurrent runs** | Several pipelines of a suite running at the same time | Yes | Phase 1 (phase 2 optional) |
 
-### Phase C: scores
+Phases 2 and 3 do not depend on each other and can be done in either order.
+
+### Phase 1: suites, one case at a time
+
+Everything in §4–§6. This is the scope of the first implementation.
+
+### Phase 2: scores
+
+What the scores are: see `managers/benchmark_scoring.py`. In short, for each case:
+
+- performance = `total_fps`
+- efficiency = FPS / power in watts (or FPS / mean utilisation % when power is not
+  measured)
+- total = √(performance × efficiency)
+
+Workload and suite scores are averages over the completed cases (`aggregate_scores`).
+
+Plan:
 
 - Copy the pure formulas from `managers/benchmark_scoring.py` into `perf_helpers`. Importing
   the module would pull backend dependencies into the test venv.
-  - performance = `total_fps`
-  - efficiency = FPS / power (or FPS / mean utilisation)
-  - total = √(performance × efficiency)
-  - workload and suite scores as in `aggregate_scores`
 - Compute them from `hw_monitor` data and label them **"CLI score"**. They are not directly
   comparable to UI scores.
 - A parity unit test feeds the same fixed inputs to the backend formulas and to the copy.
 
-### Later: concurrent runs
+### Phase 3: concurrent runs
+
+Goal: run several pipelines of a suite at the same time, and still report FPS for each
+pipeline.
 
 **What is possible today**
 
@@ -281,8 +301,8 @@ Everything in §4–§6.
    rule such as "all workloads at the same stream count run as one job". This needs a
    schema change in `db_seed.py` and in the API models.
 3. **Hardware metrics.** CPU, GPU, NPU and power usage can only be measured for the whole
-   job, not for each pipeline. The report must say so, and phase C efficiency is only
-   defined for a group, not for each workload.
+   job, not for each pipeline. The report must say so. If phase 2 is done, efficiency
+   is only defined for a group, not for each workload.
 4. **CLI.** Build one multi-spec payload per group, and add report rows for each spec in
    the group plus one group row.
 5. **Not planned: lifting the one-job lock.** Parallel jobs would compete for the GPU and
