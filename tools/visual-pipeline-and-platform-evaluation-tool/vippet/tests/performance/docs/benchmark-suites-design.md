@@ -52,14 +52,14 @@ a suite with the code it already has.
 
 | Term | Meaning |
 |---|---|
-| **Job** | One `POST /tests/performance` call. All of its streams run in **one** DLSPS/GStreamer process. Only one job can run at a time: `ExecutionCoordinator` answers a second job with 409. |
+| **Job** | One `POST /tests/performance` call. All of its streams start together and are stopped together (`Dlsps2PipelineRunner`). Only one job can run at a time: `ExecutionCoordinator` answers a second job with 409. |
 | **Spec** | One entry of `pipeline_performance_specs`: a pipeline variant plus `streams: N`. A job can have several specs, for different pipelines. |
-| **Stream** | One copy of the pipeline graph with its own source and sink names (`apply_stream_identifiers`). Each stream decodes the input video itself. With `max_runtime > 0` and output disabled, the video loops. |
+| **Stream** | One copy of the pipeline graph with its own source and sink names (`apply_stream_identifiers`), run as its **own DLSPS instance** (`POST /pipelines` per stream, all in the unpinned worker). Each stream decodes the input video itself. With `max_runtime > 0` and output disabled, the video loops. |
 
-A job reports FPS for the job as a whole: `total_fps`, `per_stream_fps`, `min_stream_fps`
-and `streams_per_pipeline`. It does **not** report FPS for each spec. Running several
-pipelines together in one job therefore gives no FPS per pipeline (see
-[§8](#8-phases)).
+The runner measures FPS **for each stream** (`stream_fps` in `dlsps2_runner.py`), but the
+job exposes only `total_fps`, `per_stream_fps` (= total / streams), `min_stream_fps` and
+`streams_per_pipeline`. So when several pipelines run together in one job, the API does
+not show FPS per pipeline (see [§8](#8-phases)).
 
 ## 2. Goals and non-goals
 
@@ -288,14 +288,16 @@ pipeline.
 
 | Approach | Works today? | Limitation |
 |---|---|---|
-| One job with several specs (pipelines A + B, N streams each) | Yes | FPS only for the job as a whole; the result cannot be split by pipeline |
+| One job with several specs (pipelines A + B, N streams each) | Yes | The API shows FPS only for the job as a whole, not for each pipeline |
 | Several jobs in parallel | No | `ExecutionCoordinator` allows one job at a time (409) |
 
 **What concurrency needs**
 
 1. **Backend: FPS per spec.** Add an FPS breakdown for each spec, or each pipeline
-   (`total_fps`, `per_stream_fps`, `min_stream_fps`), to `PerformanceJobStatus`. Streams
-   already have unique names, so their FPS counters can be grouped by spec. Do the same
+   (`total_fps`, `per_stream_fps`, `min_stream_fps`), to `PerformanceJobStatus`. The
+   runner already measures FPS for each stream (`stream_fps`), and each stream is its own
+   DLSPS instance with a unique name, so this is mostly grouping and exposing existing
+   values. Do the same
    for `latency_tracer_metrics`.
 2. **Suite format: say what runs together.** For example, a `concurrent_groups` list, or a
    rule such as "all workloads at the same stream count run as one job". This needs a
