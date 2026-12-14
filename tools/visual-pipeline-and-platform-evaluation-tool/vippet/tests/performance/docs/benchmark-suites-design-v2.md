@@ -127,8 +127,9 @@ all pipelines share one job, and each pipeline runs **once**, with **one** varia
 
 - Running every combination at once (Smart NVR on CPU, GPU and NPU, with 1 + 4 + 8 + 12
   streams each) would not resemble any real use of a device, so its result would mean
-  nothing. A device runs one build of a workload, not the same workload on CPU, GPU and NPU
-  at the same time.
+  nothing. A real device runs each workload once, on one device, not the same workload on
+  CPU, GPU and NPU at the same time. Different pipelines may still use different devices:
+  for example Smart NVR on the NPU and a VLM on the GPU, as in the example below.
 - One variant per pipeline keeps one workload run per pipeline in the stored results (§6.6),
   so the run history and the run details show one row per pipeline.
 
@@ -162,6 +163,9 @@ the API.
   in the UI with two drop-downs, in the CLI with the filter options it already has. Example:
   `make test-performance PERF_SUITES=metro-suite PERF_ARGS="--concurrent --variants gpu --streams 4"`
   runs all 7 Metro pipelines on the GPU with 4 streams each: 28 streams in one job.
+  The choice applies to every pipeline in the run. To mix devices (for example Smart NVR on
+  the NPU and Smart Parking on the GPU), write a suite file for it, as in the first example.
+  A separate choice for each pipeline at run time is not part of this design (D23).
 
 **Pipelines left out.** A pipeline that has no match for the choice is left out of the run,
 and the run says so. Example: Metro with `npu` and `4`:
@@ -825,6 +829,7 @@ id of the job) and `stream_id` (the values listed in `streams_ids`, for example
 | D20 | Suite mode runs under pytest, like pipeline mode: one test per test case of a sequential run, one test per concurrent run. The exit codes are those of pipeline mode; a busy ViPPET exits with code 2.                                                                                                                                                            | ✅                                     |
 | D21 | A test case the server skips (variant or device missing) is a pytest skip. The report shows the server's suite verdict (`failed`, no suite score) and suggests `--skip-variants`.                                                                                                                                                                                 | ✅                                     |
 | D22 | Proposal: a longer first-frame allowance for concurrent runs, so that a slow-loading VLM does not fail the run before the measurement starts (§4.5).                                                                                                                                                                                                              | 🔧                                     |
+| D23 | In a concurrent run, a run-time choice (UI drop-downs, CLI filters) applies to every pipeline. Different pipelines on different devices come from a suite file written for it (§4.2); a separate choice for each pipeline at run time may come later.                                                                                                             | ✅                                     |
 
 ## 10. Still open
 
@@ -843,9 +848,6 @@ To confirm:
 | 4    | Concurrent runs on the server: the choice of §4.2, latency per pipeline, the migration, API (§4, §6.6, §6.7)             | –                                                 | 1, 2, migrations change |
 | 5    | Concurrent runs in the UI: switch, drop-downs, run history, run details, CSV (§5.1)                                      | Concurrent runs from the UI                       | 4                       |
 | 6    | Concurrent runs in the CLI: `--concurrent`, report section                                                               | Concurrent runs from the CLI                      | 3, 4                    |
-| 7    | Handheld suites ([separate notes](handheld-suite-notes.md))                                                              | Handheld from the UI and the CLI                  | 5, 6                    |
-
-Steps 1–3 and step 4 can be developed at the same time by two people.
 
 ## 12. Tests
 
@@ -889,7 +891,7 @@ Steps 1–3 and step 4 can be developed at the same time by two people.
   1. While a suite runs from the CLI, the UI cannot start anything, nor create or validate a
      pipeline, and shows why; and the other way round.
 
-## 13. Later
+## 13. Later improvements proposition
 
 - Target values for each pipeline (minimum FPS, maximum latency) and a score for concurrent
   runs.
@@ -900,7 +902,6 @@ Steps 1–3 and step 4 can be developed at the same time by two people.
 - Running only part of a sequential run from the UI.
 - Reading the real power limit from the device instead of declaring it.
 - Extra load during a concurrent run (speech services, a chat LLM).
-- Loading suites from outside the ViPPET image.
 - One component for benchmarks and performance tests.
 
 ## 14. Risks
@@ -921,12 +922,9 @@ Steps 1–3 and step 4 can be developed at the same time by two people.
 - **Slow model loading in a concurrent run.** The runner fails a job when a stream passes no
   frames for 120 s from the start, so a VLM that needs longer to load fails the run before
   the measurement starts (§4.5). D22 proposes a longer allowance.
-- **Power limit not applied.** ViPPET only warns. A run without the limit looks better than
-  reality.
 - **Shared GPU.** Results depend on driver and model versions. The report records the
   ViPPET version and the devices.
 - **Refactoring the shared engine (§6.5) touches the UI path.** Tests compare sequential
   results before and after the change.
 - **Latency of sequential runs changes slightly**, because samples of other jobs no longer
   count (§6.7). The release notes say so.
-- **Depends on the migrations change.** Step 4 waits until it is merged.
