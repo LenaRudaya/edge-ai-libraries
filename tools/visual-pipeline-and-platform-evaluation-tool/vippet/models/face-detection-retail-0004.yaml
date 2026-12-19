@@ -4,6 +4,8 @@ display_name: Face Detection Retail 0004
 description: "Detects human faces in an image and returns a bounding box for each face; tuned for retail front-facing camera scenarios."
 source: omz
 hub: omz
+license: Apache-2.0
+license_url: https://github.com/openvinotoolkit/open_model_zoo/blob/master/LICENSE
 type: object_detection
 precisions:
   - precision: INT8

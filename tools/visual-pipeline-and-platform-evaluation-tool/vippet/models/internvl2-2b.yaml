@@ -6,6 +6,8 @@ source: huggingface
 hub: huggingface
 link: https://huggingface.co/OpenVINO/InternVL2-2B-int4-ov
 gated: false
+license: MIT
+license_url: https://github.com/OpenGVLab/InternVL/blob/main/LICENSE
 type: vision_language_models
 precisions:
   - precision: INT4

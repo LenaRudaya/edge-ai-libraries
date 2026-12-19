@@ -6,6 +6,8 @@ source: huggingface
 hub: huggingface
 link: https://huggingface.co/OpenVINO/MiniCPM-V-4_5-int4-cw-ov
 gated: false
+license: Apache-2.0
+license_url: https://github.com/OpenBMB/MiniCPM-V/blob/main/LICENSE
 type: vision_language_models
 precisions:
   - precision: INT4

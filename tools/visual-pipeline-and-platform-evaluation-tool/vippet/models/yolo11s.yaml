@@ -4,6 +4,8 @@ display_name: YOLO 11s 640x640
 description: "YOLO11 small object detector offering higher accuracy than the nano variant while detecting the 80 COCO object categories in real time."
 source: public
 hub: ultralytics
+license: AGPL-3.0-or-later
+license_url: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
 type: object_detection
 precisions:
   - precision: INT8

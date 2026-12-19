@@ -27,6 +27,29 @@ type ModelsTableProps = {
   onInstallOne: (modelName: string) => void;
 };
 
+const ModelLicense = ({
+  license,
+  licenseUrl,
+}: {
+  license?: string | null;
+  licenseUrl?: string | null;
+}) => {
+  if (!license) return <span title="License unknown">—</span>;
+  if (!licenseUrl?.startsWith("https://")) return <>{license}</>;
+  return (
+    <a
+      href={licenseUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-primary hover:underline break-all"
+      title={licenseUrl}
+    >
+      {license}
+      <ExternalLink className="size-3 shrink-0" />
+    </a>
+  );
+};
+
 export const ModelsTable = ({
   category,
   pendingDownloads,
@@ -48,6 +71,7 @@ export const ModelsTable = ({
           <TableRow>
             <TableHead className="w-[20%]">Name</TableHead>
             <TableHead className="w-28">Source</TableHead>
+            <TableHead className="w-36">License</TableHead>
             <TableHead className="w-32">Precisions</TableHead>
             <TableHead className="w-24">Status</TableHead>
             <TableHead className="w-10 text-right">Actions</TableHead>
@@ -84,6 +108,12 @@ export const ModelsTable = ({
                   ) : (
                     model.source
                   )}
+                </TableCell>
+                <TableCell>
+                  <ModelLicense
+                    license={model.license}
+                    licenseUrl={model.license_url}
+                  />
                 </TableCell>
                 <TableCell>
                   {Array.from(

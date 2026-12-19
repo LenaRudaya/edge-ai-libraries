@@ -4,6 +4,8 @@ display_name: Face Reidentification Retail 0095
 description: "Face re-identification feature extractor that turns an already-detected face crop into a 256-dimensional embedding used to match the same person across frames and cameras."
 source: omz
 hub: omz
+license: Apache-2.0
+license_url: https://github.com/openvinotoolkit/open_model_zoo/blob/master/LICENSE
 type: image_classification
 precisions:
   - precision: INT8

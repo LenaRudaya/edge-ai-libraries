@@ -1683,10 +1683,14 @@ export type Model = {
   default?: boolean;
   /** Comma-separated list of devices on which the model cannot run (e.g. 'NPU'), or null when no restrictions exist. */
   unsupported_devices?: string | null;
-  /** URL of the model page on its upstream hub (currently only Hugging Face), or null when not available. */
+  /** URL of the model page on its upstream hub, or null when not available. */
   link?: string | null;
   /** Hugging Face gating mode, or null when unknown or not applicable (non-Hugging Face models). */
   gated?: ModelGated | null;
+  /** License of the model weights: an SPDX license ID (e.g. 'Apache-2.0') or, when there is none, the upstream's short name (e.g. 'Gemma'). Null for custom and hub-installed models and when unknown. */
+  license?: string | null;
+  /** URL of the license text, or null when not known. */
+  license_url?: string | null;
 };
 export type ModelHubListResponse = {
   hub: string;

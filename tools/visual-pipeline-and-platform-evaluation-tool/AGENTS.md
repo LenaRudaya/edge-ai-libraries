@@ -233,7 +233,10 @@ The REST API is not published on the host otherwise.
   vippet-app exposes `/api/v1/models` endpoints (and the UI Models page) to trigger installs
 - The model catalog lives in `vippet/models/` (one YAML file per model), baked into the
   image at build time and synced insert-only into the DB at startup via `db_seed.py`;
-  adding/editing a model requires an image rebuild (`make build`), not just a restart
+  adding/editing a model requires an image rebuild (`make build`), not just a restart.
+  Because seeding never updates existing rows, editing a field of an existing catalog model (e.g. `license`,
+  `gated`, `description`) also needs a data migration (`make db-migration NAME="..." EMPTY=1`) that updates
+  those rows; `test_existing_catalog_rows_match_catalog_after_upgrade` guards the license fields
 - The DB schema is managed by Alembic migrations in `vippet/migrations/`, applied by `init_db()` at startup.
   Any change to `orm_models.py` needs a migration: run `make db-migration NAME="<what changed>"`, review the
   generated file and commit it (unit tests fail otherwise). Changes to existing rows go into the migration's

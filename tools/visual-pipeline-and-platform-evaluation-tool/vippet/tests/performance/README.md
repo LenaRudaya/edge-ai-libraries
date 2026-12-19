@@ -104,8 +104,9 @@ python -m perf_helpers.cli --pipelines vehicle-detection --install-missing-model
 ```
 
 The plan lists only models used by a pipeline in the matrix, so `--pipelines`,
-`--variants` and the host's devices limit it. For each model it shows the source, whether
-it is gated, its link, the pipelines of this run that use it and how many runs need it.
+`--variants` and the host's devices limit it. For each model it shows the source, the
+license (`?` when ViPPET does not know it), whether it is gated, its link, the pipelines
+of this run that use it and how many runs need it.
 Models that ViPPET is already installing are waited for, not downloaded again.
 Models of pipelines you created in ViPPET are offered too, when those pipelines are in
 the matrix.
@@ -115,7 +116,15 @@ Gated Hugging Face models need access: accept the license at the link shown, set
 (`make run`, or `docker compose up -d model-download`). The suite cannot check whether
 `HF_TOKEN` is set; without it the install fails with ViPPET's reason.
 
+Below the table, "License terms" lists each license once with the URL of its text, and
+the models whose license is unknown:
+
+```text
+License terms:
+  - AGPL-3.0-or-later: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
+  - Gemma: https://ai.google.dev/gemma/terms
 By installing you accept the license terms of each model's upstream source.
+```
 
 The models are installed through ViPPET (`POST /models/download`) and their jobs are
 polled until all have finished. A line is printed when a model's state changes, and a

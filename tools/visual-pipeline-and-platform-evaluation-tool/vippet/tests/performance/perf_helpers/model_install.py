@@ -107,6 +107,10 @@ class PlannedModel:
     runs: int
     """Number of matrix rows (pipeline x variant x streams) that need it."""
     already_installing: bool = False
+    license: str = ""
+    """License identifier from ``GET /models``, ``""`` when unknown."""
+    license_url: str = ""
+    """URL of the license text, ``""`` when unknown."""
 
     @property
     def is_gated(self) -> bool:
@@ -181,14 +185,36 @@ def build_plan(models: Iterable[Mapping[str, Any]], matrix: Matrix) -> InstallPl
                 pipelines=pipelines,
                 runs=sum(runs_per_pipeline[p] for p in pipelines),
                 already_installing=status == _INSTALLING,
+                license=clean_text(model.get("license"), max_length=64),
+                license_url=clean_link(model.get("license_url")),
             )
         )
     planned.sort(key=lambda m: (m.display_name.lower(), m.name))
     return InstallPlan(tuple(planned))
 
 
+def _license_lines(models: Sequence[PlannedModel]) -> list[str]:
+    """One line per distinct license (with its URL), then models without one."""
+    licenses: dict[str, str] = {}
+    for m in models:
+        # Keep the first non-empty URL seen for each license.
+        if m.license and not licenses.get(m.license):
+            licenses[m.license] = m.license_url
+    lines = [
+        f"  - {lic}: {url or 'see the model link'}"
+        for lic, url in sorted(licenses.items(), key=lambda item: item[0].lower())
+    ]
+    unknown = [m.display_name for m in models if not m.license]
+    if unknown:
+        lines.append(
+            f"  - unknown for {', '.join(unknown)}: check the upstream source "
+            "before installing"
+        )
+    return ["License terms:", *lines] if lines else []
+
+
 def format_plan(plan: InstallPlan) -> str:
-    """Render the plan: table, notes for gated models and the license footer.
+    """Render the plan: table, notes for gated models and the license terms.
 
     Args:
         plan: The install plan.
@@ -202,6 +228,7 @@ def format_plan(plan: InstallPlan) -> str:
         (
             m.display_name,
             m.source or "?",
+            m.license or "?",
             m.gated or "no",
             m.link or "-",
             ", ".join(m.pipelines),
@@ -216,6 +243,7 @@ def format_plan(plan: InstallPlan) -> str:
             (
                 "model",
                 "source",
+                "license",
                 "gated",
                 "link",
                 "pipelines in this run",
@@ -239,6 +267,9 @@ def format_plan(plan: InstallPlan) -> str:
             "model-download). This tool cannot check that HF_TOKEN is set."
         )
     lines.append("")
+    license_lines = _license_lines(plan.models)
+    if license_lines:
+        lines.extend(license_lines)
     lines.append(
         "By installing you accept the license terms of each model's upstream source."
     )

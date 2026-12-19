@@ -115,6 +115,8 @@ class _AsyncDBTestCase(unittest.IsolatedAsyncioTestCase):
         install_status: str = "not_installed",
         download_request: dict[str, Any] | None = None,
         variants: list[dict[str, Any]] | None = None,
+        license: str | None = None,
+        license_url: str | None = None,
     ) -> int:
         """Insert a ``Model`` + its ``ModelVariant`` rows, return the model id."""
         now = datetime.now(timezone.utc)
@@ -127,6 +129,8 @@ class _AsyncDBTestCase(unittest.IsolatedAsyncioTestCase):
                 source=source,
                 hub=hub,
                 unsupported_devices=unsupported_devices,
+                license=license,
+                license_url=license_url,
                 is_custom=is_custom,
                 install_status=install_status,
                 installed_at=now if install_status == "installed" else None,
@@ -469,6 +473,26 @@ class TestListModels(_AsyncDBTestCase):
         models = await self.mgr.list_models()
         self.assertEqual(models[0].used_by_pipelines, [])
         self.assertFalse(models[0].default)
+
+    async def test_list_models_reads_license_from_db(self) -> None:
+        await self._add_model(
+            name="yolo11n",
+            license="AGPL-3.0-or-later",
+            license_url="https://github.com/ultralytics/ultralytics/blob/main/LICENSE",
+        )
+        await self._add_model(
+            name="my-custom", source="custom", hub="custom", is_custom=True
+        )
+
+        models = {m.name: m for m in await self.mgr.list_models()}
+
+        self.assertEqual(models["yolo11n"].license, "AGPL-3.0-or-later")
+        self.assertEqual(
+            models["yolo11n"].license_url,
+            "https://github.com/ultralytics/ultralytics/blob/main/LICENSE",
+        )
+        self.assertIsNone(models["my-custom"].license)
+        self.assertIsNone(models["my-custom"].license_url)
 
     async def test_list_models_running_job_overlays_installing(self) -> None:
         await self._add_model(name="yolo11n", install_status="not_installed")

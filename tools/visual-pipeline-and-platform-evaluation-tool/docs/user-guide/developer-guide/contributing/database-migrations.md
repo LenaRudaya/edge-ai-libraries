@@ -197,6 +197,16 @@ Use `op.execute()` with SQLAlchemy Core statements (`sa.table()`,
 `sa.update()`) rather than raw SQL strings, so migrations stay
 dialect-neutral.
 
+**Changing a catalog model** (`license`, `license_url`, `link`, `gated`,
+`description` or any other field of an entry in `vippet/models/*.yaml`) also
+needs a data migration: seeding only adds models that are not in the
+database yet, so existing databases keep the old values. Copy the new values
+into the migration rather than reading the YAML files, and update only rows
+with `is_custom` false that still hold the old values (see
+`9bec1a0ce042_add_license_to_models.py`).
+`TestModelLicenseMigration` in `db_migrations_test.py` fails when the
+catalog's `license`/`license_url` differ from what existing databases get.
+
 ### When two branches both add a migration
 
 The history must have a single head. If your branch and `main` each added a

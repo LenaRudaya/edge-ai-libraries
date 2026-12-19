@@ -25,11 +25,12 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, create_engine, inspect, select
+from sqlalchemy import Engine, create_engine, inspect, select, text
 
 import database
 import orm_models  # noqa: F401  # registers ORM tables on Base.metadata
 from database import Base
+from db_seed import _load_model_catalog_specs
 from orm_models import BenchmarkSuite
 
 VIPPET_DIR = Path(__file__).resolve().parents[2]
@@ -109,6 +110,139 @@ class TestMigrationHistory(_TempDbTestCase):
 
         with self.engine.connect() as conn:
             self.assertIn("benchmark_suites", inspect(conn).get_table_names())
+
+
+# Revisions around the migration that adds models.license/license_url.
+BEFORE_LICENSE_REVISION = "28bda4b8794d"
+LICENSE_REVISION = "9bec1a0ce042"
+
+GEMMA3 = "OpenVINO/gemma-3-4b-it-int4-ov"
+LICENSE_PLATE_DETECTOR = "yolov8_license_plate_detector"
+OLD_LICENSE_PLATE_DESCRIPTION = (
+    "YOLOv8-based detector that locates vehicle license plates in an image,"
+    " returning a bounding box around each plate for downstream OCR."
+)
+
+
+class TestModelLicenseMigration(_TempDbTestCase):
+    """Existing catalog rows get the catalog's license values."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _upgrade(self.engine, BEFORE_LICENSE_REVISION)
+
+    def _insert_model(
+        self, name: str, *, is_custom: bool = False, **columns: Any
+    ) -> None:
+        row = {
+            "name": name,
+            "display_name": name,
+            "source": "public",
+            "hub": "ultralytics",
+            "is_custom": is_custom,
+            "install_status": "not_installed",
+            "created_at": "2026-12-01 12:00:00.000000",
+            **columns,
+        }
+        names = ", ".join(row)
+        marks = ", ".join(f":{k}" for k in row)
+        with self.engine.begin() as conn:
+            conn.execute(text(f"INSERT INTO models ({names}) VALUES ({marks})"), row)
+
+    def _model(self, name: str) -> dict[str, Any]:
+        with self.engine.connect() as conn:
+            row = (
+                conn.execute(
+                    text("SELECT * FROM models WHERE name = :name"), {"name": name}
+                )
+                .mappings()
+                .one()
+            )
+        return dict(row)
+
+    def test_existing_catalog_rows_match_catalog_after_upgrade(self) -> None:
+        """Drift guard: changing a license in vippet/models/*.yaml needs a
+        data migration, because seeding never updates existing rows."""
+        specs = _load_model_catalog_specs()
+        for spec in specs:
+            self._insert_model(spec["name"])
+
+        _upgrade(self.engine)
+
+        for spec in specs:
+            with self.subTest(model=spec["name"]):
+                row = self._model(spec["name"])
+                self.assertEqual(
+                    (row["license"], row["license_url"]),
+                    (spec["license"], spec["license_url"]),
+                    "The catalog license differs from what existing databases "
+                    "get. Add a data migration that updates existing rows (see "
+                    '"Data-only migrations" in database-migrations.md).',
+                )
+
+    def test_custom_and_hub_installed_rows_are_left_alone(self) -> None:
+        self._insert_model("yolo11n", is_custom=True, hub="custom", source="custom")
+        self._insert_model("acme/detector", hub="huggingface", source="huggingface")
+
+        _upgrade(self.engine, LICENSE_REVISION)
+
+        for name in ("yolo11n", "acme/detector"):
+            with self.subTest(model=name):
+                row = self._model(name)
+                self.assertIsNone(row["license"])
+                self.assertIsNone(row["license_url"])
+
+    def test_catalog_fixes_apply_to_old_values_and_round_trip(self) -> None:
+        self._insert_model(
+            GEMMA3,
+            hub="huggingface",
+            source="huggingface",
+            link="https://huggingface.co/OpenVINO/gemma-3-4b-it-int4-ov",
+            gated="auto",
+        )
+        self._insert_model(
+            LICENSE_PLATE_DETECTOR, description=OLD_LICENSE_PLATE_DESCRIPTION
+        )
+        specs = {s["name"]: s for s in _load_model_catalog_specs()}
+
+        _upgrade(self.engine, LICENSE_REVISION)
+
+        gemma3 = self._model(GEMMA3)
+        self.assertEqual(gemma3["link"], "https://huggingface.co/google/gemma-3-4b-it")
+        self.assertEqual(gemma3["gated"], "manual")
+        self.assertEqual(
+            self._model(LICENSE_PLATE_DETECTOR)["description"],
+            specs[LICENSE_PLATE_DETECTOR]["description"],
+        )
+
+        _downgrade(self.engine, BEFORE_LICENSE_REVISION)
+
+        gemma3 = self._model(GEMMA3)
+        self.assertEqual(
+            gemma3["link"], "https://huggingface.co/OpenVINO/gemma-3-4b-it-int4-ov"
+        )
+        self.assertEqual(gemma3["gated"], "auto")
+        self.assertNotIn("license", gemma3)
+        self.assertEqual(
+            self._model(LICENSE_PLATE_DETECTOR)["description"],
+            OLD_LICENSE_PLATE_DESCRIPTION,
+        )
+
+    def test_catalog_fixes_skip_rows_with_other_values(self) -> None:
+        self._insert_model(
+            GEMMA3,
+            hub="huggingface",
+            source="huggingface",
+            link="https://example.com/elsewhere",
+            gated="false",
+        )
+
+        _upgrade(self.engine, LICENSE_REVISION)
+
+        gemma3 = self._model(GEMMA3)
+        self.assertEqual(gemma3["link"], "https://example.com/elsewhere")
+        self.assertEqual(gemma3["gated"], "false")
+        self.assertEqual(gemma3["license"], "Gemma")
 
 
 class _InitDbTestCase(unittest.IsolatedAsyncioTestCase):

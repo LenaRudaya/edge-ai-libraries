@@ -1343,10 +1343,15 @@ class InternalSupportedModel:
             automated download is wired up yet.
         description: Human-readable explanation of what the model
             detects/classifies. ``None`` when not provided in the YAML.
-        link: URL of the model page on its upstream hub (currently only
-            Hugging Face). ``None`` when not provided in the YAML.
+        link: URL of the model page on its upstream hub. ``None`` when
+            not provided in the YAML.
         gated: Hugging Face gating mode (``"false"``, ``"auto"`` or
             ``"manual"``). ``None`` when unknown or not applicable.
+        license: License identifier of the model weights (SPDX ID such as
+            ``"Apache-2.0"``, or the upstream's short name such as
+            ``"Gemma"``). ``None`` for custom/hub-installed models and
+            when unknown.
+        license_url: URL of the license text. ``None`` when not known.
     """
 
     name: str
@@ -1363,6 +1368,8 @@ class InternalSupportedModel:
     description: str | None = None
     link: str | None = None
     gated: str | None = None
+    license: str | None = None
+    license_url: str | None = None
 
 
 @dataclass

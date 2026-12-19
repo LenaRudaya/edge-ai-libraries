@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
+import re
 from typing import Any, Awaitable, Callable, TypedDict
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -28,6 +30,13 @@ SeedApplier = Callable[[AsyncSession, list[Any]], Awaitable[None]]
 
 # Hugging Face gating modes accepted in model YAMLs.
 _VALID_GATED_VALUES = ("false", "auto", "manual")
+
+# One license identifier: an SPDX license ID (e.g. ``Apache-2.0``) or, when
+# the license has none, the upstream's short name (e.g. ``Gemma``). SPDX
+# expressions (``AND``/``OR``) are not accepted. Sizes match orm_models.Model.
+_LICENSE_PATTERN = re.compile(r"[A-Za-z0-9.+-]+")
+MAX_LICENSE_LENGTH = 64
+MAX_LICENSE_URL_LENGTH = 500
 
 
 class SeedObjectSpec(TypedDict):
@@ -76,7 +85,13 @@ class ModelPrecisionSpec(TypedDict):
 
 
 class ModelCatalogSpec(TypedDict):
-    """Top-level model catalog entry loaded from vippet/models/*.yaml."""
+    """Top-level model catalog entry loaded from vippet/models/*.yaml.
+
+    Seeding only inserts models that are not in the DB yet, so changing a
+    field of an existing entry (e.g. ``license``) needs a data migration
+    for existing databases. See "Data-only migrations" in
+    docs/user-guide/developer-guide/contributing/database-migrations.md.
+    """
 
     name: str
     display_name: str
@@ -87,6 +102,8 @@ class ModelCatalogSpec(TypedDict):
     unsupported_devices: str | None
     link: str | None
     gated: str | None
+    license: str | None
+    license_url: str | None
     precisions: list[ModelPrecisionSpec]
     extra_model_procs: list[str]
     download_request: dict[str, Any] | None
@@ -287,6 +304,60 @@ def _load_benchmark_suite_specs() -> list[SuiteSpec]:
     return suite_specs
 
 
+def _is_license_id(value: str) -> bool:
+    return len(value) <= MAX_LICENSE_LENGTH and bool(_LICENSE_PATTERN.fullmatch(value))
+
+
+def _is_https_url(value: str) -> bool:
+    if len(value) > MAX_LICENSE_URL_LENGTH or any(c.isspace() for c in value):
+        return False
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and bool(parts.hostname)
+
+
+# Optional catalog fields read by _parse_optional_field: key -> (check, the
+# expected format shown in the warning).
+_OPTIONAL_FIELD_RULES: dict[str, tuple[Callable[[str], bool], str]] = {
+    "license": (
+        _is_license_id,
+        f"one license identifier of at most {MAX_LICENSE_LENGTH} characters: "
+        "letters, digits, '.', '+', '-'",
+    ),
+    "license_url": (
+        _is_https_url,
+        f"an https:// URL of at most {MAX_LICENSE_URL_LENGTH} characters",
+    ),
+}
+
+
+def _parse_optional_field(
+    loaded: dict[str, Any], key: str, model_path: Path
+) -> str | None:
+    """Return the stripped value of the optional catalog field *key*.
+
+    Returns None when the field is missing, and also, with a warning, when it
+    is not a string or fails its rule in ``_OPTIONAL_FIELD_RULES``.
+    """
+    raw = loaded.get(key)
+    if raw is None:
+        return None
+    is_valid, expected = _OPTIONAL_FIELD_RULES[key]
+    value = raw.strip() if isinstance(raw, str) else ""
+    if not value or not is_valid(value):
+        logger.warning(
+            "Ignoring invalid '%s' value %r in %s (expected %s)",
+            key,
+            raw,
+            model_path,
+            expected,
+        )
+        return None
+    return value
+
+
 def _validate_model_catalog_spec(
     loaded: Any,
     model_path: Path,
@@ -415,6 +486,8 @@ def _validate_model_catalog_spec(
                 ", ".join(_VALID_GATED_VALUES),
             )
         gated = None
+    license_value = _parse_optional_field(loaded, "license", model_path)
+    license_url = _parse_optional_field(loaded, "license_url", model_path)
     extra_model_procs_raw = loaded.get("extra_model_procs")
     extra_model_procs = (
         [p.strip() for p in extra_model_procs_raw if isinstance(p, str) and p.strip()]
@@ -436,6 +509,8 @@ def _validate_model_catalog_spec(
         unsupported_devices=unsupported_devices,
         link=link,
         gated=gated,
+        license=license_value,
+        license_url=license_url,
         precisions=valid_precisions,
         extra_model_procs=extra_model_procs,
         download_request=download_request,
@@ -678,6 +753,8 @@ async def _seed_models(
             unsupported_devices=spec["unsupported_devices"],
             link=spec["link"],
             gated=spec["gated"],
+            license=spec["license"],
+            license_url=spec["license_url"],
             is_custom=False,
             install_status="installed" if model_installed else "not_installed",
             installed_at=now if model_installed else None,

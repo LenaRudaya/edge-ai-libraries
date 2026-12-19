@@ -425,6 +425,8 @@ class ModelManager:
                         description=db_model.description,
                         link=db_model.link,
                         gated=db_model.gated,
+                        license=db_model.license,
+                        license_url=db_model.license_url,
                     )
                 )
 

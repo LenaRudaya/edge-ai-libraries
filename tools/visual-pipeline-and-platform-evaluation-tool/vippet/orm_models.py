@@ -182,6 +182,10 @@ class Model(Base):
     unsupported_devices: Mapped[str | None] = mapped_column(String(255), nullable=True)
     link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     gated: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # License of the model weights, from the catalog YAML. NULL for custom
+    # and hub-installed models, and when the license is unknown.
+    license: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    license_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_custom: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     install_status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="not_installed"

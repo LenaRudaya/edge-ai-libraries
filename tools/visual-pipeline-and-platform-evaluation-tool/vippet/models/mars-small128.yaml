@@ -4,6 +4,8 @@ display_name: Mars Small128 Re-ID
 description: "Person re-identification feature extractor (Mars/DeepSORT) that generates a 128-dimensional appearance embedding used to match and track the same person across frames and cameras."
 source: public
 hub: ultralytics
+# license/license_url omitted: the converted weights come from a Google Drive
+# file whose license could not be verified, so GET /models reports null.
 type: image_classification
 precisions:
   - precision: FP32

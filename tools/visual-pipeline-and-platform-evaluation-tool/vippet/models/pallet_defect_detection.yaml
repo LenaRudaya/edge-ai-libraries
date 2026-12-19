@@ -4,6 +4,8 @@ display_name: Pallet Defect Detection
 description: "Detects damaged or defective warehouse pallets, flagging structural defects such as broken or missing boards for logistics quality control."
 source: public
 hub: ultralytics
+license: Apache-2.0
+license_url: https://www.apache.org/licenses/LICENSE-2.0
 type: object_detection
 precisions:
   - precision: INT8

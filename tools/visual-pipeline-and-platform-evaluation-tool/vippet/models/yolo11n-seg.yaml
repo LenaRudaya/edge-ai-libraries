@@ -4,6 +4,8 @@ display_name: YOLO 11n Segmentation
 description: "YOLO11 nano instance-segmentation model that produces per-object pixel masks for the 80 COCO categories with minimal compute."
 source: public
 hub: ultralytics
+license: AGPL-3.0-or-later
+license_url: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
 type: image_segmentation
 precisions:
   - precision: FP32

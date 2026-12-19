@@ -5,6 +5,10 @@ display_name: Whisper Base
 description: "Whisper Base checkpoint downloaded for the model catalog. Audio Analyzer manages its own runtime copy."
 source: huggingface
 hub: huggingface
+# License as declared on the Hugging Face card of openai/whisper-base, which
+# the download pulls from; OpenAI's GitHub README states MIT for the weights.
+license: Apache-2.0
+license_url: https://www.apache.org/licenses/LICENSE-2.0
 type: automatic_speech_recognition
 precisions:
   - precision: FP32

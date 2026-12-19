@@ -4,6 +4,8 @@ display_name: EfficientNet B0
 description: "Lightweight EfficientNet-B0 image classifier that assigns a whole image to one of the 1000 ImageNet object categories with a strong accuracy-to-compute ratio."
 source: pipeline-zoo-models
 hub: pipeline-zoo-models
+license: Apache-2.0
+license_url: https://github.com/dlstreamer/pipeline-zoo-models/blob/main/storage/efficientnet-b0_INT8/LICENSE
 type: image_classification
 precisions:
   - precision: INT8

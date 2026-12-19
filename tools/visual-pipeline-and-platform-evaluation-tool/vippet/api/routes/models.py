@@ -56,6 +56,8 @@ def _internal_model_to_api(model: InternalSupportedModel) -> schemas.Model:
         unsupported_devices=model.unsupported_devices,
         link=model.link,
         gated=schemas.ModelGated(model.gated) if model.gated else None,
+        license=model.license,
+        license_url=model.license_url,
     )
 
 

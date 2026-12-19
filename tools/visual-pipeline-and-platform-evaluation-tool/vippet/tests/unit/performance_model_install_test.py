@@ -234,11 +234,32 @@ class TestBuildPlan(unittest.TestCase):
             display_name="Evil\x1b[2J",
             gated="manual",
             link="javascript:alert(1)",
+            license="MIT\x1b[31m" + "x" * 100,
+            license_url="javascript:alert(1)",
         )
         planned = mi.build_plan([model], _matrix()).models[0]
         self.assertEqual(planned.display_name, "Evil")
         self.assertEqual(planned.link, "")
         self.assertTrue(planned.is_gated)
+        self.assertLessEqual(len(planned.license), 64)
+        self.assertNotIn("\x1b", planned.license)
+        self.assertEqual(planned.license_url, "")
+
+    def test_license_fields_are_read(self) -> None:
+        model = _model(
+            "m",
+            license="Apache-2.0",
+            license_url="https://www.apache.org/licenses/LICENSE-2.0",
+        )
+        planned = mi.build_plan([model], _matrix()).models[0]
+        self.assertEqual(planned.license, "Apache-2.0")
+        self.assertEqual(
+            planned.license_url, "https://www.apache.org/licenses/LICENSE-2.0"
+        )
+
+    def test_missing_license_fields_are_empty(self) -> None:
+        planned = mi.build_plan([_model("m")], _matrix()).models[0]
+        self.assertEqual((planned.license, planned.license_url), ("", ""))
 
     def test_empty_plan(self) -> None:
         plan = mi.build_plan([_model("done", status="installed")], _matrix())
@@ -265,6 +286,7 @@ class TestFormatPlan(unittest.TestCase):
         for header in (
             "model",
             "source",
+            "license",
             "gated",
             "link",
             "pipelines in this run",
@@ -287,6 +309,32 @@ class TestFormatPlan(unittest.TestCase):
     def test_no_gated_note_without_gated_models(self) -> None:
         text = mi.format_plan(mi.build_plan([_model("m")], _matrix()))
         self.assertNotIn("HF_TOKEN", text)
+
+    def test_license_column_and_license_terms(self) -> None:
+        apache = "https://www.apache.org/licenses/LICENSE-2.0"
+        models = [
+            _model("a", display_name="A", license="Apache-2.0", license_url=apache),
+            _model("b", display_name="B", license="Apache-2.0", license_url=apache),
+            _model("g", display_name="G", license="Gemma"),
+            _model("u", display_name="U"),
+        ]
+        text = mi.format_plan(mi.build_plan(models, _matrix()))
+
+        header = next(line for line in text.splitlines() if "source" in line)
+        self.assertLess(header.index("source"), header.index("license"))
+        self.assertLess(header.index("license"), header.index("gated"))
+        row_u = next(line for line in text.splitlines() if line.startswith("U "))
+        self.assertIn("?", row_u)
+        terms = text[text.index("License terms:") :]
+        self.assertEqual(terms.count(f"Apache-2.0: {apache}"), 1)
+        self.assertIn("Gemma: see the model link", terms)
+        self.assertIn("unknown for U: check the upstream source", terms)
+        self.assertTrue(
+            text.endswith(
+                "By installing you accept the license terms of each model's "
+                "upstream source."
+            )
+        )
 
     def test_prompt_text(self) -> None:
         self.assertEqual(

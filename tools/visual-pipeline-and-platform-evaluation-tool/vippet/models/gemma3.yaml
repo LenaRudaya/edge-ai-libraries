@@ -4,8 +4,12 @@ display_name: gemma-3-4b-it-int4-ov
 description: "Google Gemma 3 vision-language model that understands images together with text prompts to generate captions, descriptive answers, and visual reasoning."
 source: huggingface
 hub: huggingface
-link: https://huggingface.co/OpenVINO/gemma-3-4b-it-int4-ov
-gated: auto
+# link/gated describe google/gemma-3-4b-it: download_request converts that
+# repository, so access must be granted there (not on the OpenVINO copy).
+link: https://huggingface.co/google/gemma-3-4b-it
+gated: manual
+license: Gemma
+license_url: https://ai.google.dev/gemma/terms
 type: vision_language_models
 precisions:
   - precision: INT4

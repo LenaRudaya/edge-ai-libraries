@@ -4,6 +4,8 @@ display_name: MobileNet V2 PyTorch
 description: "Efficient MobileNet V2 convolutional classifier that labels whole images across the 1000 ImageNet categories, optimized for low-latency inference on edge devices."
 source: omz
 hub: omz
+license: BSD-3-Clause
+license_url: https://github.com/pytorch/vision/blob/main/LICENSE
 type: image_classification
 precisions:
   - precision: FP16

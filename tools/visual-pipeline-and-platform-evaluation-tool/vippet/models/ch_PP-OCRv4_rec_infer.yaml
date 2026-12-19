@@ -4,6 +4,8 @@ display_name: PaddleOCR
 description: "PaddleOCR v4 text-recognition model that reads and transcribes character sequences from cropped text regions, supporting Chinese and English optical character recognition."
 source: public
 hub: ultralytics
+license: Apache-2.0
+license_url: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
 type: image_classification
 precisions:
   - precision: FP32

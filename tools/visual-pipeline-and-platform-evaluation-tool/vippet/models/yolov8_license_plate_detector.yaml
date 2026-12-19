@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 name: yolov8_license_plate_detector
 display_name: YOLO v8 License Plate Detector
-description: "YOLOv8-based detector that locates vehicle license plates in an image, returning a bounding box around each plate for downstream OCR."
+description: "YOLOv8n retrained to locate vehicle license plates for downstream OCR. Its training data limits use to smart-parking license plate recognition."
 source: public
 hub: ultralytics
+# Retrained Ultralytics YOLOv8n (LICENSES.md in the edge-ai-resources archive);
+# its training data is restricted to smart-parking plate recognition.
+license: AGPL-3.0-or-later
+license_url: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
 type: object_detection
 precisions:
   - precision: FP32

@@ -2857,8 +2857,10 @@ class Model(BaseModel):
     - `used_by_pipelines` - List of predefined-pipeline ids that reference this model. Non-empty list means the model is recommended for installation
     - `default` - Whether at least one predefined pipeline references this model (`used_by_pipelines` is non-empty). Used by the Models page to pre-select recommended models in the bulk-install UI.
     - `unsupported_devices` - Comma-separated string of devices that cannot run this model (or null)
-    - `link` - URL of the model page on its upstream hub (currently Hugging Face only), or null
+    - `link` - URL of the model page on its upstream hub, or null
     - `gated` - Hugging Face gating mode (`false`, `auto`, `manual`), or null when unknown or not applicable
+    - `license` - License of the model weights: an SPDX license ID (e.g. `Apache-2.0`, `AGPL-3.0-or-later`) or, when there is none, the upstream's short name (e.g. `Gemma`). Null for custom and hub-installed models and when unknown
+    - `license_url` - URL of the license text, or null
 
     ### Example
     ```json
@@ -2874,7 +2876,9 @@ class Model(BaseModel):
       ],
       "used_by_pipelines": ["smart-nvr", "goods-detection"],
       "unsupported_devices": null,
-      "link": null
+      "link": null,
+      "license": "AGPL-3.0-or-later",
+      "license_url": "https://github.com/ultralytics/ultralytics/blob/main/LICENSE"
     }
     ```
     """
@@ -2930,8 +2934,7 @@ class Model(BaseModel):
     link: Optional[str] = Field(
         default=None,
         description=(
-            "URL of the model page on its upstream hub (currently only "
-            "Hugging Face), or null when not available."
+            "URL of the model page on its upstream hub, or null when not available."
         ),
     )
     gated: Optional[ModelGated] = Field(
@@ -2940,6 +2943,21 @@ class Model(BaseModel):
             "Hugging Face gating mode, or null when unknown or not "
             "applicable (non-Hugging Face models)."
         ),
+    )
+    license: str | None = Field(
+        default=None,
+        max_length=64,
+        description=(
+            "License of the model weights: an SPDX license ID (e.g. "
+            "'Apache-2.0') or, when there is none, the upstream's short "
+            "name (e.g. 'Gemma'). Null for custom and hub-installed models "
+            "and when unknown."
+        ),
+    )
+    license_url: str | None = Field(
+        default=None,
+        max_length=500,
+        description="URL of the license text, or null when not known.",
     )
 
 

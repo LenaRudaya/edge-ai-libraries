@@ -5,6 +5,8 @@ display_name: SpeechT5
 description: "SpeechT5 checkpoint downloaded for the model catalog. Text to Speech manages its own runtime copy."
 source: huggingface
 hub: huggingface
+license: MIT
+license_url: https://github.com/microsoft/SpeechT5/blob/main/LICENSE
 type: text_to_speech
 precisions:
   - precision: FP32

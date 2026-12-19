@@ -225,6 +225,47 @@ class TestModelsAPI(unittest.TestCase):
                 ],
             )
 
+    def test_get_models_returns_license_and_license_url(self):
+        """Catalog license fields are passed through unchanged."""
+        model = self._make_model("yolo11n", "YOLO 11n", "object_detection", "INT8")
+        model.license = "AGPL-3.0-or-later"
+        model.license_url = (
+            "https://github.com/ultralytics/ultralytics/blob/main/LICENSE"
+        )
+        with patch("api.routes.models.ModelManager") as mock_manager_cls:
+            mock_manager_cls.return_value.list_models = AsyncMock(return_value=[model])
+
+            response = self.client.get("/models")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data[0]["license"], "AGPL-3.0-or-later")
+        self.assertEqual(
+            data[0]["license_url"],
+            "https://github.com/ultralytics/ultralytics/blob/main/LICENSE",
+        )
+
+    def test_get_models_returns_null_license_when_unknown(self):
+        """Custom models and models without a known license report null."""
+        model = self._make_model(
+            "my-detector",
+            "My detector",
+            "object_detection",
+            "FP32",
+            source=InternalModelSource.CUSTOM,
+        )
+        with patch("api.routes.models.ModelManager") as mock_manager_cls:
+            mock_manager_cls.return_value.list_models = AsyncMock(return_value=[model])
+
+            response = self.client.get("/models")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("license", data[0])
+        self.assertIsNone(data[0]["license"])
+        self.assertIn("license_url", data[0])
+        self.assertIsNone(data[0]["license_url"])
+
     # ------------------------------------------------------------------
     # GET /models — error branch
     # ------------------------------------------------------------------

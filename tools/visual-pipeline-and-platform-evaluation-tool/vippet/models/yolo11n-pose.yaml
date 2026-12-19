@@ -4,6 +4,8 @@ display_name: YOLO 11n Pose
 description: "YOLO11 nano pose-estimation model that detects people and estimates their body keypoints for lightweight, real-time pose tracking."
 source: public
 hub: ultralytics
+license: AGPL-3.0-or-later
+license_url: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
 type: pose_estimation
 precisions:
   - precision: FP32

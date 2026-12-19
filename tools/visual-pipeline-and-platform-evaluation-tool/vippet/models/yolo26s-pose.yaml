@@ -4,6 +4,8 @@ display_name: YOLO 26s Pose
 description: "YOLO26 small pose-estimation model that detects people and predicts their body keypoints for human pose analysis."
 source: public
 hub: ultralytics
+license: AGPL-3.0-or-later
+license_url: https://github.com/ultralytics/ultralytics/blob/main/LICENSE
 type: pose_estimation
 precisions:
   - precision: FP32
